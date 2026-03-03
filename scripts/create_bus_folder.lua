@@ -4,9 +4,19 @@
     - Creates a new bus track
     - Routes all selected tracks to this bus (removing master send)
     - Makes the bus a parent folder with selected tracks as children
+    - Applies random color to bus and all children
     
     Classic "Group to Bus" workflow from other DAWs
 --]]
+
+-- Generate random color (returns REAPER color integer)
+local function random_color()
+    local r = math.random(50, 255)
+    local g = math.random(50, 255)
+    local b = math.random(50, 255)
+    -- REAPER uses BGR format with alpha: 0xBBGGRR | 0x01000000
+    return (b << 16) | (g << 8) | r | 0x01000000
+end
 
 local function main()
     -- Get selected tracks
@@ -16,6 +26,9 @@ local function main()
         reaper.ShowMessageBox("Keine Tracks ausgewählt!\n\nBitte Tracks auswählen und erneut versuchen.", "Create Bus", 0)
         return
     end
+    
+    -- Generate random color for this bus group
+    local color = random_color()
     
     -- Store selected tracks
     local selected_tracks = {}
@@ -37,14 +50,17 @@ local function main()
     -- Name the bus
     reaper.GetSetMediaTrackInfo_String(bus_track, "P_NAME", "Bus", true)
     
-    -- Set bus color to distinguish it
-    reaper.SetMediaTrackInfo_Value(bus_track, "I_CUSTOMCOLOR", 0x335588FF) -- Blue-ish
+    -- Set bus color
+    reaper.SetMediaTrackInfo_Value(bus_track, "I_CUSTOMCOLOR", color)
     
     -- Set bus as folder parent
     reaper.SetMediaTrackInfo_Value(bus_track, "I_FOLDERDEPTH", 1)
     
     -- Process selected tracks
     for i, track in ipairs(selected_tracks) do
+        -- Apply same color to child track
+        reaper.SetMediaTrackInfo_Value(track, "I_CUSTOMCOLOR", color)
+        
         -- Remove master send
         reaper.SetMediaTrackInfo_Value(track, "B_MAINSEND", 0)
         
